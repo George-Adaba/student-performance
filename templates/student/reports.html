@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Student Reports - ResultIQ{% endblock %}
+{% block page_title %}Reports & Downloads{% endblock %}
+
+{% block content %}
+<section class="panel-card mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="panel-title mb-0">Result Report Template</h3>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">Print</button>
+            <button class="btn btn-primary btn-sm" id="downloadCsvBtn">Download CSV</button>
+        </div>
+    </div>
+</section>
+
+<section class="panel-card">
+    <div class="table-wrap">
+        <table class="saas-table" id="reportTable">
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>Course Code</th>
+                    <th>Course Title</th>
+                    <th>Score</th>
+                    <th>Grade</th>
+                    <th>Grade Point</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report_rows %}
+                <tr>
+                    <td>{{ row.semester.semester_name }} {{ row.semester.academic_year }}</td>
+                    <td>{{ row.course.course_code }}</td>
+                    <td>{{ row.course.course_title }}</td>
+                    <td>{{ row.total_score|default('-') }}</td>
+                    <td>{{ row.grade|default('-') }}</td>
+                    <td>{{ row.grade_point|default('-') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No report rows available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const reportRows = {{ report_rows|tojson }};
+    document.getElementById("downloadCsvBtn")?.addEventListener("click", () => {
+        const headers = ["Semester", "Course Code", "Course Title", "Score", "Grade", "Grade Point"];
+        const lines = reportRows.map((row) => [
+            `${row.semester?.semester_name || ""} ${row.semester?.academic_year || ""}`.trim(),
+            row.course?.course_code || "",
+            row.course?.course_title || "",
+            row.total_score ?? "",
+            row.grade || "",
+            row.grade_point ?? ""
+        ]);
+        const csv = [headers, ...lines].map(line => line.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "student_report.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+</script>
+{% endblock %}

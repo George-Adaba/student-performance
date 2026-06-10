@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ResultIQ - Student Performance Analysis{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    {% set is_student = g.role == 'student' %}
+    {% set display_name = user_name or g.user_name or 'User' %}
+    <div class="saas-shell" id="saasShell">
+        <aside class="saas-sidebar" id="sidebar">
+            <div class="sidebar-brand" id="sidebarBrandToggle" role="button" tabindex="0" title="Collapse sidebar">
+                <div class="brand-icon"><i class="fa-solid fa-chart-line"></i></div>
+                <div class="brand-copy">
+                    <h6 class="mb-0 fw-bold">ResultIQ</h6>
+                    <small class="text-muted">Analytics Suite</small>
+                </div>
+                <button class="btn-close d-lg-none ms-auto" id="sidebarCloseBtn" aria-label="Close"></button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="{{ url_for('student.dashboard') if is_student else url_for('lecturer.dashboard') }}" class="sidebar-link {% if request.endpoint in ['student.dashboard', 'lecturer.dashboard'] %}active{% endif %}">
+                    <i class="fa-solid fa-table-columns"></i><span>Dashboard</span>
+                </a>
+
+                {% if is_student %}
+                <a href="{{ url_for('student.courses') }}" class="sidebar-link {% if request.endpoint == 'student.courses' %}active{% endif %}">
+                    <i class="fa-solid fa-book-open"></i><span>Courses</span>
+                </a>
+                <a href="{{ url_for('student.results') }}" class="sidebar-link {% if request.endpoint == 'student.results' %}active{% endif %}">
+                    <i class="fa-solid fa-square-poll-horizontal"></i><span>Results</span>
+                </a>
+                {% else %}
+                <a href="{{ url_for('lecturer.scores') }}" class="sidebar-link {% if request.endpoint == 'lecturer.scores' %}active{% endif %}">
+                    <i class="fa-solid fa-square-poll-horizontal"></i><span>Scores</span>
+                </a>
+                {% endif %}
+
+                <a href="{{ url_for('student.analytics') if is_student else url_for('lecturer.analytics') }}" class="sidebar-link {% if request.endpoint in ['student.analytics', 'lecturer.analytics'] %}active{% endif %}">
+                    <i class="fa-solid fa-chart-pie"></i><span>Analytics</span>
+                </a>
+
+                {% if is_student %}
+                <a href="{{ url_for('student.reports') }}" class="sidebar-link {% if request.endpoint == 'student.reports' %}active{% endif %}">
+                    <i class="fa-solid fa-file-lines"></i><span>Reports</span>
+                </a>
+                {% endif %}
+
+                <a href="{{ url_for('student.settings') if is_student else url_for('lecturer.settings') }}" class="sidebar-link {% if request.endpoint in ['student.settings', 'lecturer.settings'] %}active{% endif %}">
+                    <i class="fa-solid fa-gear"></i><span>Settings</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-user mt-auto">
+                <div class="user-avatar">{{ (display_name.split()[0][:1]) | upper }}</div>
+                <div class="sidebar-user-meta">
+                    <div class="fw-semibold text-dark">{{ display_name }}</div>
+                    <small class="text-muted">{{ 'Student' if is_student else 'Lecturer' }}</small>
+                </div>
+            </div>
+
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-link sidebar-logout">
+                <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+            </a>
+        </aside>
+
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+        <section class="saas-main">
+            <header class="saas-topbar">
+                <div class="topbar-left">
+                    <button class="btn btn-light d-lg-none" id="sidebarToggle">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <div class="search-wrap">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Search">
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <button class="icon-btn"><i class="fa-regular fa-bell"></i></button>
+                    <div class="profile-pill">
+                        <div class="user-avatar">{{ (display_name.split()[0][:1]) | upper }}</div>
+                        <div>
+                            <p class="mb-0 fw-semibold">Hello {{ display_name }}!</p>
+                            <small class="text-muted">{{ 'Student Dashboard' if is_student else 'Lecturer Dashboard' }}</small>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="saas-content">
+                <div class="content-heading">
+                    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                    <p id="currentDate"></p>
+                </div>
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} border-0 shadow-sm">{{ message }}</div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+                {% block content %}{% endblock %}
+            </main>
+        </section>
+    </div>
+
+    <div id="toast" class="toast-notice"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+    <script>
+        const sidebar = document.getElementById("sidebar");
+        const sidebarToggle = document.getElementById("sidebarToggle");
+        const sidebarCloseBtn = document.getElementById("sidebarCloseBtn");
+        const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+        const sidebarBrandToggle = document.getElementById("sidebarBrandToggle");
+        const saasShell = document.getElementById("saasShell");
+        const currentDate = document.getElementById("currentDate");
+
+        function toggleSidebar(open) {
+            const shouldOpen = typeof open === "boolean" ? open : !sidebar.classList.contains("open");
+            sidebar.classList.toggle("open", shouldOpen);
+            sidebarBackdrop.classList.toggle("show", shouldOpen);
+        }
+
+        if (sidebarToggle) sidebarToggle.addEventListener("click", () => toggleSidebar(true));
+        if (sidebarCloseBtn) sidebarCloseBtn.addEventListener("click", () => toggleSidebar(false));
+        if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", () => toggleSidebar(false));
+
+        if (sidebarBrandToggle) {
+            const collapseHandler = () => saasShell.classList.toggle("sidebar-collapsed");
+            sidebarBrandToggle.addEventListener("click", collapseHandler);
+            sidebarBrandToggle.addEventListener("keypress", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    collapseHandler();
+                }
+            });
+        }
+
+        if (currentDate) {
+            currentDate.textContent = new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
+                year: "numeric"
+            });
+        }
+
+        const savedTheme = localStorage.getItem("resultiq-theme");
+        if (savedTheme === "dark") document.body.classList.add("dark-mode");
+        window.toggleThemeMode = function() {
+            document.body.classList.toggle("dark-mode");
+            localStorage.setItem("resultiq-theme", document.body.classList.contains("dark-mode") ? "dark" : "light");
+        };
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

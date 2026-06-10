@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Analytics - ResultIQ{% endblock %}
+{% block page_title %}Lecturer Analytics{% endblock %}
+
+{% block content %}
+<section class="panel-card mb-3">
+    <h3 class="panel-title">Student Performance Analysis - {{ course.course_code }}</h3>
+    <div class="panel-chart">
+        <canvas id="lecturerAnalyticsChart"></canvas>
+    </div>
+</section>
+
+<section class="panel-card">
+    <h3 class="panel-title">Semester Breakdown</h3>
+    <div class="table-wrap">
+        <table class="saas-table">
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>Average Score</th>
+                    <th>Pass Rate (%)</th>
+                    <th>Submissions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in analytics_rows %}
+                <tr>
+                    <td>{{ row.semester }}</td>
+                    <td>{{ row.avg_score }}</td>
+                    <td>{{ row.pass_rate }}</td>
+                    <td>{{ row.submissions }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No analytics rows available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const analyticsRows = {{ analytics_rows|tojson }};
+    const labels = analyticsRows.map(r => r.semester);
+    const scoreSeries = analyticsRows.map(r => (r.avg_score || 0) / 20);
+    const passRateSeries = analyticsRows.map(r => (r.pass_rate || 0) / 20);
+    window.initAcademicTrendChart("lecturerAnalyticsChart", labels, scoreSeries, passRateSeries, {
+        labelOne: "Average Score (scaled)",
+        labelTwo: "Pass Rate (scaled)"
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Scores - ResultIQ{% endblock %}
+{% block page_title %}Manage Scores{% endblock %}
+
+{% block content %}
+<div class="scores-layout">
+    <section class="panel-card mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h3 class="panel-title mb-0">{{ course.course_code }} - {{ course.course_title }}</h3>
+                <small class="text-muted">Score management workspace</small>
+            </div>
+            <form id="selectionForm" class="d-flex gap-2 align-items-center" method="GET">
+                <select id="semesterSelect" name="semester_id" class="form-select">
+                    <option value="">-- Select Semester --</option>
+                    {% for semester in semesters %}
+                    <option value="{{ semester.semester_id }}" {% if selected_semester and semester.semester_id == selected_semester.semester_id %}selected{% endif %}>
+                        {{ semester.semester_name }} ({{ semester.academic_year }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary">Load</button>
+            </form>
+        </div>
+    </section>
+
+    {% if selected_semester and students_data %}
+    <section class="panel-card mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h3 class="panel-title mb-0">Recent Result Submissions</h3>
+            <a href="{{ url_for('lecturer.scores_template', semester_id=selected_semester.semester_id) }}" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-download me-1"></i>CSV Template
+            </a>
+        </div>
+        <form id="scoresForm">
+            <div class="table-wrap">
+                <table class="saas-table">
+                    <thead>
+                        <tr>
+                            <th>Matric No</th>
+                            <th>Student Name</th>
+                            <th>Assignment (10)</th>
+                            <th>Attendance (5)</th>
+                            <th>Mid-Sem (15)</th>
+                            <th>Quiz (10)</th>
+                            <th>Exam (60)</th>
+                            <th>Total</th>
+                            <th>Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for item in students_data %}
+                        <tr data-student-id="{{ item.student.student_id }}">
+                            <td>{{ item.student.matric_no }}</td>
+                            <td>{{ item.student.name }}</td>
+                            <td><input class="form-control form-control-sm" type="number" step="0.1" max="10" min="0" value="{{ item.result.assignment or '' }}" onchange="window.updateRowGrade(this.closest('tr'))"></td>
+                            <td><input class="form-control form-control-sm" type="number" step="0.1" max="5" min="0" value="{{ item.result.attendance or '' }}" onchange="window.updateRowGrade(this.closest('tr'))"></td>
+                            <td><input class="form-control form-control-sm" type="number" step="0.1" max="15" min="0" value="{{ item.result.mid_semester or '' }}" onchange="window.updateRowGrade(this.closest('tr'))"></td>
+                            <td><input class="form-control form-control-sm" type="number" step="0.1" max="10" min="0" value="{{ item.result.quiz or '' }}" onchange="window.updateRowGrade(this.closest('tr'))"></td>
+                            <td><input class="form-control form-control-sm" type="number" step="0.1" max="60" min="0" value="{{ item.result.exam_score or '' }}" onchange="window.updateRowGrade(this.closest('tr'))"></td>
+                            <td class="total-cell">-</td>
+                            <td class="grade-cell">-</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-end mt-3">
+                <button class="btn btn-primary" type="submit">Save All Scores</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel-card">
+        <h3 class="panel-title">Bulk Upload (CSV)</h3>
+        <form id="csvUploadForm" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap">
+            <input type="hidden" name="semester_id" value="{{ selected_semester.semester_id }}">
+            <input class="form-control" type="file" name="file" accept=".csv" required>
+            <button class="btn btn-outline-primary" type="submit">Upload CSV</button>
+        </form>
+    </section>
+    {% else %}
+    <section class="panel-card text-center text-muted py-5">
+        Select a semester to manage and submit scores.
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if selected_semester and students_data %}
+<script>
+    document.querySelectorAll("table tbody tr").forEach(row => window.updateRowGrade(row));
+
+    document.getElementById("scoresForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const rows = document.querySelectorAll("table tbody tr");
+        const scores = Array.from(rows).map((row) => {
+            const inputs = row.querySelectorAll("input[type='number']");
+            return {
+                student_id: parseInt(row.dataset.studentId, 10),
+                assignment: inputs[0].value ? parseFloat(inputs[0].value) : null,
+                attendance: inputs[1].value ? parseFloat(inputs[1].value) : null,
+                mid_semester: inputs[2].value ? parseFloat(inputs[2].value) : null,
+                quiz: inputs[3].value ? parseFloat(inputs[3].value) : null,
+                exam_score: inputs[4].value ? parseFloat(inputs[4].value) : null
+            };
+        });
+
+        const payload = { semester_id: {{ selected_semester.semester_id }}, scores };
+        try {
+            const response = await fetch("{{ url_for('lecturer.scores_post') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+            window.showToast(result.success ? "Scores saved successfully!" : (result.error || "Error saving scores"), result.success ? "success" : "error");
+        } catch (error) {
+            window.showToast("Network error: " + error.message, "error");
+        }
+    });
+
+    document.getElementById("csvUploadForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        try {
+            const response = await fetch("{{ url_for('lecturer.upload_csv') }}", { method: "POST", body: formData });
+            const result = await response.json();
+            if (result.success) {
+                window.showToast(`Successfully imported ${result.imported} records`, "success");
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                window.showToast(result.error || "Error uploading CSV", "error");
+            }
+        } catch (error) {
+            window.showToast("Network error: " + error.message, "error");
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

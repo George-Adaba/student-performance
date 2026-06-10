@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}My Results - ResultIQ{% endblock %}
+{% block page_title %}My Results{% endblock %}
+
+{% block content %}
+<section class="results-cards mb-3">
+    <article class="panel-card">
+        <h3 class="panel-title">Semester Filter</h3>
+        <form method="GET">
+            <div class="d-flex gap-2 flex-wrap">
+                <select class="form-select" id="semesterSelect" name="semester_id" onchange="this.form.submit()">
+                    <option value="">-- Choose a Semester --</option>
+                    {% for semester in all_semesters %}
+                    <option value="{{ semester.semester_id }}" {% if selected_semester and semester.semester_id == selected_semester.semester_id %}selected{% endif %}>
+                        {{ semester.semester_name }} ({{ semester.academic_year }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </article>
+    <article class="panel-card">
+        <h3 class="panel-title">Semester GPA</h3>
+        {% if selected_semester %}
+            <div class="kpi-value">{{ "%.2f"|format(selected_gpa) }}</div>
+            <small class="text-muted">{{ selected_semester.semester_name }} {{ selected_semester.academic_year }}</small>
+        {% else %}
+            <div class="text-muted">Select a semester to view GPA.</div>
+        {% endif %}
+    </article>
+</section>
+
+<section class="panel-card mb-3">
+    <h3 class="panel-title">Results</h3>
+    <div class="table-wrap">
+        <table class="saas-table">
+            <thead>
+                <tr>
+                    <th>Course Code</th>
+                    <th>Course Title</th>
+                    <th>Units</th>
+                    <th>Assignment</th>
+                    <th>Attendance</th>
+                    <th>Mid-Sem</th>
+                    <th>Quiz</th>
+                    <th>Exam</th>
+                    <th>Total</th>
+                    <th>Grade</th>
+                    <th>Points</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for result in selected_results %}
+                <tr>
+                    <td><strong>{{ result.course.course_code }}</strong></td>
+                    <td>{{ result.course.course_title }}</td>
+                    <td>{{ result.course.credit_unit }}</td>
+                    <td>{{ result.assignment|default('-') }}</td>
+                    <td>{{ result.attendance|default('-') }}</td>
+                    <td>{{ result.mid_semester|default('-') }}</td>
+                    <td>{{ result.quiz|default('-') }}</td>
+                    <td>{{ result.exam_score|default('-') }}</td>
+                    <td><strong>{{ result.total_score|default('-') }}</strong></td>
+                    <td>
+                        {% if result.grade %}
+                            <span class="badge-grade grade-{{ result.grade|lower }}">{{ result.grade }}</span>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>{{ result.grade_point|default('-') }}</td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="11" class="text-center py-4 text-muted">No results available for the selected semester.</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% if recommendations %}
+<section class="panel-card">
+    <h3 class="panel-title">Recommended Resources</h3>
+    {% for course_code, resources in recommendations.items() %}
+        <h6 class="fw-semibold mt-3">{{ course_code }}</h6>
+        <div class="resource-list">
+            {% for resource in resources %}
+                <a href="{{ resource.url }}" target="_blank" class="resource-card">
+                    <div class="small text-primary fw-semibold text-uppercase">{{ resource.type }}</div>
+                    <div class="fw-semibold">{{ resource.title }}</div>
+                    <small class="text-muted">Open resource</small>
+                </a>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

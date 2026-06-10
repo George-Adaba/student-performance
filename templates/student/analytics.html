@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Student Analytics - ResultIQ{% endblock %}
+{% block page_title %}Student Analytics{% endblock %}
+
+{% block content %}
+<section class="panel-card mb-3">
+    <h3 class="panel-title">Performance Analysis vs Targets</h3>
+    <div class="panel-chart">
+        <canvas id="studentAnalyticsChart"></canvas>
+    </div>
+</section>
+
+<section class="panel-card">
+    <h3 class="panel-title">Semester Insights</h3>
+    <div class="table-wrap">
+        <table class="saas-table">
+            <thead>
+                <tr>
+                    <th>Semester</th>
+                    <th>Average Score</th>
+                    <th>GPA</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in chart_rows %}
+                <tr>
+                    <td>{{ row.semester }}</td>
+                    <td>{{ row.avg_score }}</td>
+                    <td>{{ row.gpa }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="text-center text-muted py-4">No analytics data available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const rows = {{ chart_rows|tojson }};
+    const labels = rows.map(r => r.semester);
+    const gpaSeries = rows.map(r => r.gpa);
+    const avgScoreAsGpaScale = rows.map(r => (r.avg_score || 0) / 20);
+    window.initAcademicTrendChart("studentAnalyticsChart", labels, gpaSeries, avgScoreAsGpaScale, {
+        labelOne: "Semester GPA",
+        labelTwo: "Average Score (scaled)"
+    });
+</script>
+{% endblock %}

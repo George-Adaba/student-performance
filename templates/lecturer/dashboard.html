@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Dashboard - ResultIQ{% endblock %}
+{% block page_title %}Lecturer Dashboard{% endblock %}
+
+{% block content %}
+<section class="dashboard-kpis">
+    <article class="kpi-card">
+        <p class="kpi-label">Total Students</p>
+        <h3 class="kpi-value">{{ enrolled_count }}</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Courses Assigned</p>
+        <h3 class="kpi-value">1</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Results Uploaded</p>
+        <h3 class="kpi-value">{{ student_results|length }}</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Pending Results</p>
+        <h3 class="kpi-value">{{ enrolled_count - (student_results|length) }}</h3>
+    </article>
+</section>
+
+<section class="dashboard-grid mb-3">
+    <div class="panel-card">
+        <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+            <div>
+                <h3 class="panel-title mb-0">Student Performance Analytics</h3>
+                <small class="text-muted">{{ course.course_code }} - {{ course.course_title }} ({{ active_semester_name }})</small>
+            </div>
+            <a href="{{ url_for('lecturer.scores') }}" class="btn btn-primary btn-sm">Manage Scores</a>
+        </div>
+        <div class="panel-chart">
+            <canvas id="lecturerPerformanceChart"></canvas>
+        </div>
+    </div>
+
+    <div class="panel-card">
+        <h3 class="panel-title">Recent Lecturer Activities</h3>
+        <ul class="timeline">
+            <li>{{ course.course_code }} scores reviewed for {{ active_semester_name }}</li>
+            <li>Average course score updated to {{ "%.2f"|format(avg_score) }}</li>
+            <li>Result submission queue synchronized</li>
+            <li>Department announcement posted for lecturers</li>
+        </ul>
+    </div>
+</section>
+
+<section class="panel-card">
+    <h3 class="panel-title">Recent Result Submissions</h3>
+    <div class="table-wrap">
+        <table class="saas-table">
+            <thead>
+                <tr>
+                    <th>Matric No</th>
+                    <th>Student Name</th>
+                    <th>Assignment</th>
+                    <th>Attendance</th>
+                    <th>Mid-Sem</th>
+                    <th>Quiz</th>
+                    <th>Exam</th>
+                    <th>Total</th>
+                    <th>Grade</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for result in student_results %}
+                <tr>
+                    <td><strong>{{ result.student.matric_no }}</strong></td>
+                    <td>{{ result.student.name }}</td>
+                    <td>{{ result.assignment or '-' }}</td>
+                    <td>{{ result.attendance or '-' }}</td>
+                    <td>{{ result.mid_semester or '-' }}</td>
+                    <td>{{ result.quiz or '-' }}</td>
+                    <td>{{ result.exam_score or '-' }}</td>
+                    <td>{{ result.total_score or '-' }}</td>
+                    <td>
+                        {% if result.grade %}
+                            <span class="badge-grade grade-{{ result.grade|lower }}">{{ result.grade }}</span>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">No student results yet.</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const studentChartData = {{ student_chart_data|tojson }};
+    if (studentChartData && studentChartData.length > 0) {
+        const labels = studentChartData.map(item => item.label);
+        const data = studentChartData.map(item => item.score);
+        const avgLine = data.map(() => {{ avg_score|default(0) }});
+        window.initAcademicTrendChart("lecturerPerformanceChart", labels, data, avgLine, {
+            labelOne: "Student Score",
+            labelTwo: "Course Average"
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - ResultIQ{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<section class="panel-card">
+    <h3 class="panel-title">Appearance</h3>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h6 class="mb-1">Theme Mode</h6>
+            <p class="text-muted mb-0">Switch between light and dark mode.</p>
+        </div>
+        <button class="btn btn-primary" id="themeToggleBtn">Toggle Dark Mode</button>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+        if (window.toggleThemeMode) window.toggleThemeMode();
+    });
+</script>
+{% endblock %}

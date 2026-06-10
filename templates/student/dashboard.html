@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - ResultIQ{% endblock %}
+{% block page_title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<section class="dashboard-kpis">
+    <article class="kpi-card">
+        <p class="kpi-label">Current GPA</p>
+        <h3 class="kpi-value">{{ "%.2f"|format(current_gpa) }}</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Registered Courses</p>
+        <h3 class="kpi-value">{{ courses_this_semester }}</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Credits Earned</p>
+        <h3 class="kpi-value">{{ total_credit_units }}</h3>
+    </article>
+    <article class="kpi-card">
+        <p class="kpi-label">Class Rank</p>
+        <h3 class="kpi-value">Top 15%</h3>
+    </article>
+</section>
+
+<section class="dashboard-grid mb-3">
+    <div class="panel-card">
+        <h3 class="panel-title">Academic Performance Trend</h3>
+        <div class="panel-chart">
+            <canvas id="studentTrendChart"></canvas>
+        </div>
+    </div>
+    <div class="panel-card">
+        <h3 class="panel-title">Recent Activities</h3>
+        <ul class="timeline">
+            <li>Result uploaded for {{ current_results[0].course.course_code if current_results else 'CSC301' }}</li>
+            <li>GPA recalculated for {{ active_semester.semester_name if active_semester else 'current semester' }}</li>
+            <li>Course registration approved</li>
+            <li>New lecturer announcement posted</li>
+        </ul>
+    </div>
+</section>
+
+{% if at_risk_courses %}
+<div class="alert-danger-soft mb-3">
+    <strong>At-Risk Courses</strong>
+    <div>You have {{ at_risk_courses|length }} at-risk course(s). Consider immediate review and support resources.</div>
+</div>
+{% endif %}
+
+<section class="panel-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h3 class="panel-title mb-0">Recent Results</h3>
+        <div class="table-tools">
+            <input type="text" id="resultsSearch" placeholder="Search course...">
+            <select id="resultsPerPage">
+                <option value="5">5 / page</option>
+                <option value="10" selected>10 / page</option>
+                <option value="15">15 / page</option>
+            </select>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="saas-table" id="resultsTable">
+            <thead>
+                <tr>
+                    <th data-sort="course_code">Course Code</th>
+                    <th data-sort="course_title">Course Title</th>
+                    <th data-sort="score">Score</th>
+                    <th data-sort="grade">Grade</th>
+                    <th data-sort="semester">Semester</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <div class="table-pagination">
+        <small id="resultsMeta" class="text-muted"></small>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm" id="prevPageBtn">Prev</button>
+            <button class="btn btn-outline-secondary btn-sm" id="nextPageBtn">Next</button>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const gpaTrendData = {{ gpa_trend|tojson }};
+    const resultsData = {{ results_data|tojson }};
+    const activeSemesterName = {{ (active_semester.semester_name if active_semester else 'Current Semester')|tojson }};
+
+    const labels = gpaTrendData.map(item => `${item.semester_name} ${item.academic_year}`);
+    const gpaSeries = gpaTrendData.map(item => item.gpa || 0);
+    const averageScoreSeries = gpaTrendData.map((_, index) => {
+        if (!resultsData.length || index !== gpaTrendData.length - 1) return null;
+        const totals = resultsData.map(r => r.total_score || 0);
+        const avg = totals.reduce((sum, v) => sum + v, 0) / Math.max(totals.length, 1);
+        return avg / 20;
+    });
+    window.initAcademicTrendChart("studentTrendChart", labels, gpaSeries, averageScoreSeries);
+
+    const rowSource = {{ current_results|tojson }};
+    let filteredRows = [...rowSource];
+    let page = 1;
+    let sortKey = "course_code";
+    let sortAsc = true;
+
+    const resultsBody = document.querySelector("#resultsTable tbody");
+    const resultsMeta = document.getElementById("resultsMeta");
+    const perPageEl = document.getElementById("resultsPerPage");
+    const searchEl = document.getElementById("resultsSearch");
+
+    function normalizeRow(row) {
+        return {
+            course_code: row.course?.course_code || "",
+            course_title: row.course?.course_title || "",
+            score: row.total_score ?? 0,
+            grade: row.grade || "-",
+            semester: activeSemesterName
+        };
+    }
+
+    function sortRows(rows) {
+        return [...rows].sort((aRaw, bRaw) => {
+            const a = normalizeRow(aRaw);
+            const b = normalizeRow(bRaw);
+            const aa = a[sortKey];
+            const bb = b[sortKey];
+            const comp = typeof aa === "number" ? aa - bb : String(aa).localeCompare(String(bb));
+            return sortAsc ? comp : -comp;
+        });
+    }
+
+    function renderTable() {
+        const perPage = parseInt(perPageEl.value, 10);
+        const sorted = sortRows(filteredRows);
+        const totalPages = Math.max(1, Math.ceil(sorted.length / perPage));
+        if (page > totalPages) page = totalPages;
+        const start = (page - 1) * perPage;
+        const rows = sorted.slice(start, start + perPage);
+
+        resultsBody.innerHTML = rows.map((rowRaw) => {
+            const row = normalizeRow(rowRaw);
+            return `
+                <tr>
+                    <td><strong>${row.course_code}</strong></td>
+                    <td>${row.course_title}</td>
+                    <td>${row.score ?? "-"}</td>
+                    <td><span class="badge-grade grade-${String(row.grade).toLowerCase()}">${row.grade}</span></td>
+                    <td>${row.semester}</td>
+                </tr>
+            `;
+        }).join("") || `<tr><td colspan="5" class="text-center text-muted py-4">No rows found</td></tr>`;
+
+        resultsMeta.textContent = `Page ${page} of ${totalPages} (${sorted.length} result(s))`;
+        document.getElementById("prevPageBtn").disabled = page <= 1;
+        document.getElementById("nextPageBtn").disabled = page >= totalPages;
+    }
+
+    document.querySelectorAll("#resultsTable thead th").forEach((th) => {
+        th.addEventListener("click", () => {
+            const key = th.dataset.sort;
+            if (!key) return;
+            if (sortKey === key) sortAsc = !sortAsc;
+            else { sortKey = key; sortAsc = true; }
+            renderTable();
+        });
+    });
+
+    searchEl.addEventListener("input", () => {
+        const q = searchEl.value.trim().toLowerCase();
+        filteredRows = rowSource.filter((row) => {
+            const code = row.course?.course_code?.toLowerCase() || "";
+            const title = row.course?.course_title?.toLowerCase() || "";
+            return code.includes(q) || title.includes(q);
+        });
+        page = 1;
+        renderTable();
+    });
+
+    perPageEl.addEventListener("change", () => {
+        page = 1;
+        renderTable();
+    });
+
+    document.getElementById("prevPageBtn").addEventListener("click", () => { page -= 1; renderTable(); });
+    document.getElementById("nextPageBtn").addEventListener("click", () => { page += 1; renderTable(); });
+
+    renderTable();
+</script>
+{% endblock %}

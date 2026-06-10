@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Courses - ResultIQ{% endblock %}
+{% block page_title %}Course Selection & Targets{% endblock %}
+
+{% block content %}
+<section class="panel-card mb-3">
+    <h3 class="panel-title">Select Semester</h3>
+    <form method="GET" class="d-flex gap-2 flex-wrap">
+        <select class="form-select" name="semester_id" onchange="this.form.submit()">
+            <option value="">-- Select Semester --</option>
+            {% for semester in semesters %}
+            <option value="{{ semester.semester_id }}" {% if semester.semester_id == selected_semester_id %}selected{% endif %}>
+                {{ semester.semester_name }} ({{ semester.academic_year }})
+            </option>
+            {% endfor %}
+        </select>
+    </form>
+</section>
+
+<section class="panel-card">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="panel-title mb-0">My Courses & Targets</h3>
+        <button class="btn btn-primary btn-sm" id="saveTargetsBtn">Save Targets</button>
+    </div>
+    <div class="table-wrap">
+        <table class="saas-table" id="targetTable">
+            <thead>
+                <tr>
+                    <th>Course Code</th>
+                    <th>Course Title</th>
+                    <th>Credit Unit</th>
+                    <th>Target Score (0-100)</th>
+                    <th>Target Grade</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for course in courses %}
+                <tr data-course-id="{{ course.course_id }}">
+                    <td><strong>{{ course.course_code }}</strong></td>
+                    <td>{{ course.course_title }}</td>
+                    <td>{{ course.credit_unit }}</td>
+                    <td><input type="number" class="form-control form-control-sm target-score" min="0" max="100"></td>
+                    <td>
+                        <select class="form-select form-select-sm target-grade">
+                            <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option>
+                        </select>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No enrolled courses found for selected semester.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const semesterKey = "{{ selected_semester_id or 'none' }}";
+    const storageKey = `resultiq-targets-${semesterKey}`;
+    const rows = document.querySelectorAll("#targetTable tbody tr[data-course-id]");
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+
+    rows.forEach((row) => {
+        const courseId = row.dataset.courseId;
+        const scoreInput = row.querySelector(".target-score");
+        const gradeInput = row.querySelector(".target-grade");
+        if (saved[courseId]) {
+            scoreInput.value = saved[courseId].target_score || "";
+            gradeInput.value = saved[courseId].target_grade || "A";
+        }
+    });
+
+    document.getElementById("saveTargetsBtn")?.addEventListener("click", () => {
+        const payload = {};
+        rows.forEach((row) => {
+            const courseId = row.dataset.courseId;
+            payload[courseId] = {
+                target_score: row.querySelector(".target-score").value || null,
+                target_grade: row.querySelector(".target-grade").value || "A"
+            };
+        });
+        localStorage.setItem(storageKey, JSON.stringify(payload));
+        window.showToast("Targets saved successfully", "success");
+    });
+</script>
+{% endblock %}
